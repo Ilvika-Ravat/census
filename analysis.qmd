@@ -38,6 +38,81 @@ income_tx <- if (nzchar(api_key)) {
 }
 ```
 
+```{r}
+#| message: false
+edu_ca <- if (nzchar(api_key)) {
+  get_acs(
+    geography = "county",
+    state = "CA",
+    variables = c("B15003_001", "B15003_022", "B15003_023", "B15003_024", "B15003_025"),
+    summary_var = "B15003_001",
+    year = 2020,
+    geometry = TRUE,
+    key = api_key
+  ) |>
+    mutate(
+      variable = recode(
+        variable,
+        "B15003_001" = "total",
+        "B15003_022" = "bachelors",
+        "B15003_023" = "masters",
+        "B15003_024" = "professional",
+        "B15003_025" = "doctoral"
+      )
+    ) |>
+    select(GEOID, NAME, variable, estimate, summary_est, geometry) |>
+    group_by(GEOID, NAME, geometry, summary_est) |>
+    summarise(
+      bachelors = sum(if_else(variable == "bachelors", estimate, 0), na.rm = TRUE),
+      masters = sum(if_else(variable == "masters", estimate, 0), na.rm = TRUE),
+      professional = sum(if_else(variable == "professional", estimate, 0), na.rm = TRUE),
+      doctoral = sum(if_else(variable == "doctoral", estimate, 0), na.rm = TRUE),
+      total = first(summary_est),
+      .groups = "drop"
+    ) |>
+    mutate(
+      bachelors_higher = bachelors + masters + professional + doctoral,
+      percent_bachelors_plus = bachelors_higher / total
+    )
+} else {
+  tibble::tibble(
+    GEOID = character(),
+    NAME = character(),
+    bachelors = numeric(),
+    masters = numeric(),
+    professional = numeric(),
+    doctoral = numeric(),
+    total = numeric(),
+    bachelors_higher = numeric(),
+    percent_bachelors_plus = numeric(),
+    geometry = sf::st_sfc()
+  ) |>
+    sf::st_as_sf()
+}
+```
+
+```{r}
+ggplot(edu_ca) +
+  geom_sf(aes(fill = percent_bachelors_plus), color = "white", linewidth = 0.2) +
+  scale_fill_viridis_c(
+    name = "Share with bachelor's+",
+    option = "viridis",
+    labels = scales::label_percent(accuracy = 1)
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    panel.grid = element_blank(),
+    axis.text = element_blank(),
+    axis.ticks = element_blank(),
+    legend.position = "right"
+  ) +
+  labs(
+    title = "Share of Adults with at Least a Bachelor's Degree by California County",
+    subtitle = "2020 ACS estimates",
+    caption = "Source: U.S. Census Bureau, American Community Survey (ACS) 2020"
+  )
+```
+
 Median household income by Texas county data is shown below.
 
 ```{r}
@@ -66,4 +141,3 @@ ggplot(income_tx) +
     caption = "Source: U.S. Census Bureau, American Community Survey (ACS) 2020"
   )
 ```
-
