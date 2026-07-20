@@ -113,6 +113,38 @@ ggplot(edu_ca) +
   )
 ```
 
+```{r}
+#| message: false
+age_ca <- if (nzchar(api_key)) {
+  get_acs(
+    geography = "county",
+    state = "CA",
+    variables = c("B01002_001", "B01003_001"),
+    year = 2020,
+    geometry = FALSE,
+    key = api_key
+  ) |>
+    mutate(
+      variable = recode(
+        variable,
+        "B01002_001" = "median_age",
+        "B01003_001" = "population"
+      )
+    ) |>
+    select(GEOID, NAME, variable, estimate) |>
+    pivot_wider(names_from = variable, values_from = estimate)
+} else {
+  tibble::tibble(
+    GEOID = character(),
+    NAME = character(),
+    median_age = numeric(),
+    population = numeric()
+  )
+}
+```
+
+
+
 Median household income by Texas county data is shown below.
 
 ```{r}
@@ -138,6 +170,29 @@ ggplot(income_tx) +
   labs(
     title = "Median Household Income by Texas County",
     subtitle = "2020 ACS estimates",
+    caption = "Source: U.S. Census Bureau, American Community Survey (ACS) 2020"
+  )
+```
+
+```{r}
+age_ca_plot <- age_ca |>
+  arrange(desc(population)) |>
+  slice_head(n = 15) |>
+  mutate(NAME = forcats::fct_reorder(NAME, median_age))
+
+ggplot(age_ca_plot, aes(x = NAME, y = median_age)) +
+  geom_col(fill = "#440154", alpha = 0.9) +
+  coord_flip() +
+  theme_minimal(base_size = 12) +
+  theme(
+    panel.grid.minor = element_blank(),
+    panel.grid.major.y = element_blank()
+  ) +
+  labs(
+    title = "Median Age of the 15 Most Populous California Counties",
+    subtitle = "2020 ACS estimates",
+    x = "County",
+    y = "Median age",
     caption = "Source: U.S. Census Bureau, American Community Survey (ACS) 2020"
   )
 ```
